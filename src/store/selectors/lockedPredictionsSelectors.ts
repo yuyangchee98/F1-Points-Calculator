@@ -1,5 +1,6 @@
 import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '../index';
+import { isLockOpen } from '../../utils/lockDeadline';
 
 export const selectLockedPredictions = (state: RootState) =>
   state.lockedPredictions.lockedPredictions;
@@ -39,8 +40,7 @@ export const selectNextRaceToLock = createSelector(
     return races.find(race =>
       !race.completed &&
       !lockedPredictions[race.id] &&
-      race.date &&
-      new Date(race.date) > now
+      isLockOpen(race.date, now)
     );
   }
 );
@@ -56,8 +56,7 @@ export const selectNextWeekendRacesToLock = createSelector(
     const firstUnlocked = races.find(race =>
       !race.completed &&
       !lockedPredictions[race.id] &&
-      race.date &&
-      new Date(race.date) > now
+      isLockOpen(race.date, now)
     );
 
     if (!firstUnlocked || !firstUnlocked.round) return [];
@@ -77,8 +76,7 @@ export const selectNextWeekendRacesToLock = createSelector(
       .filter(race =>
         race.round === firstUnlocked.round &&
         !race.completed &&
-        race.date &&
-        new Date(race.date) > now
+        isLockOpen(race.date, now)
       )
       .sort((a, b) => a.order - b.order);
   }

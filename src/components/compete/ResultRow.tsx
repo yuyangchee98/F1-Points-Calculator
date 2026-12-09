@@ -7,6 +7,7 @@ import { useCountdown } from '../../hooks/useCountdown';
 import { formatRaceName, getDriverCode } from '../../views/compete/format';
 import { getGridPositions, CURRENT_SEASON } from '../../utils/constants';
 import RaceFlag from './RaceFlag';
+import { formatRaceDay, raceDayStart } from '../../utils/lockDeadline';
 
 /**
  * One race on the Results tab. The strip is one square per grid position —
@@ -28,9 +29,10 @@ const Squares: React.FC<{ exact: boolean[] }> = ({ exact }) => (
   </div>
 );
 
+/** Before the race day ends: the day ("Race Sun, Mar 14"); after: waiting for the result. */
 const Waiting: React.FC<{ date?: string }> = ({ date }) => {
-  const countdown = useCountdown(date);
-  return <>{countdown && !countdown.isPast ? `Starts in ${countdown.formatted}` : 'Waiting for result'}</>;
+  const dayOver = useCountdown(date ? new Date(raceDayStart(date) + 24 * 60 * 60 * 1000).toISOString() : undefined);
+  return <>{date && dayOver && !dayOver.isPast ? `Race ${formatRaceDay(date)}` : 'Waiting for result'}</>;
 };
 
 const ResultRow: React.FC<Props> = ({ race, prediction, expanded = false, onToggle }) => {

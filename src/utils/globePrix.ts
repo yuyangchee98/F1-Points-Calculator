@@ -88,8 +88,9 @@ export function globePrixHref(country: string | undefined | null): string {
 }
 
 /**
- * The first race on the calendar that has not started yet, or null once the
- * last one has. Undated races are skipped; order breaks ties so a sprint and
+ * The first race on the calendar whose day (UTC) is not over yet, or null once
+ * the last one is. Dates, not start times: the schedule's dates come from
+ * Wikipedia's calendar and carry no time. Undated races are skipped; order breaks ties so a sprint and
  * its Grand Prix resolve to the earlier session (same country either way).
  */
 export function nextRace<T extends { date?: string; order: number }>(
@@ -100,7 +101,7 @@ export function nextRace<T extends { date?: string; order: number }>(
   let bestTime = Infinity;
   for (const race of races) {
     if (!race.date) continue;
-    const t = Date.parse(race.date);
+    const t = Date.parse(`${race.date.slice(0, 10)}T00:00:00Z`) + 24 * 60 * 60 * 1000;
     if (Number.isNaN(t) || t <= now) continue;
     if (t < bestTime || (t === bestTime && best && race.order < best.order)) {
       best = race;

@@ -7,6 +7,7 @@ import { lockPrediction, clearLockError } from '../../store/slices/lockedPredict
 import { useCountdown, formatRaceDate } from '../../hooks/useCountdown';
 import type { LockedPosition, UserIdentifier } from '../../api/predictions';
 import { getActiveSeason } from '../../utils/constants';
+import { lockDeadline } from '../../utils/lockDeadline';
 import { useGridContext } from '../../contexts/GridContext';
 
 interface LockConfirmationModalProps {
@@ -39,7 +40,8 @@ const LockConfirmationModal: React.FC<LockConfirmationModalProps> = ({
     dispatch(clearLockError());
   }, [dispatch]);
 
-  const countdown = useCountdown(race.date);
+  const deadline = lockDeadline(race.date);
+  const countdown = useCountdown(deadline);
 
   // Get ALL filled positions for this race
   const racePositions = positions
@@ -121,9 +123,9 @@ const LockConfirmationModal: React.FC<LockConfirmationModalProps> = ({
             Score = % of these positions you get exactly right
           </div>
 
-          {race.date && countdown && !countdown.isPast && (
+          {deadline && countdown && !countdown.isPast && (
             <div className="text-sm text-gray-600 mb-4">
-              <strong>Race starts:</strong> {formatRaceDate(race.date)} (in {countdown.formatted})
+              <strong>Locks:</strong> {formatRaceDate(deadline)} (in {countdown.formatted})
             </div>
           )}
 
