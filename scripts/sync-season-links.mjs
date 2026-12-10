@@ -10,8 +10,9 @@
  *   - src/pages/[year].astro  ("Other Seasons")
  *   - src/layouts/BaseLayout.astro footer ("Past Seasons", different markup)
  *
- * The listed set = every YYYY.astro page that exists, plus 2025 (served by
- * [year].astro). 2026 is the current season, reached via the "/" link.
+ * The listed set = every YYYY.astro page that exists, plus 2025 → the newest
+ * year in SEASON_RULES (served by [year].astro). The live season is listed too:
+ * these links are static, and "/" changes season on 1 Jan without a rebuild.
  */
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +33,14 @@ const pageYears = readdirSync(pagesDir)
   .filter(Boolean)
   .map(m => parseInt(m[1], 10));
 
-const LISTED = [...new Set([...pageYears, 2025])].sort((a, b) => b - a);
+// [year].astro serves 2025 → LATEST_SEASON (the newest key in SEASON_RULES).
+const rulesYears = [...readFileSync(join(root, 'src', 'data', 'seasonRules.ts'), 'utf8').matchAll(/^\s+(\d{4}):\s*\{/gm)]
+  .map(m => parseInt(m[1], 10));
+const latest = Math.max(...rulesYears);
+const dynamicYears = [];
+for (let y = 2025; y <= latest; y++) dynamicYears.push(y);
+
+const LISTED = [...new Set([...pageYears, ...dynamicYears])].sort((a, b) => b - a);
 
 /** Years newest first, grouped by decade: [['2020s', [2025, …]], …]. */
 const byDecade = years => {

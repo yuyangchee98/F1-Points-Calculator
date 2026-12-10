@@ -12,6 +12,7 @@ import {
   flagEmoji,
   fmtPoints,
   isActive,
+  latestRaced,
   ordinal,
   pct,
   seasonHref,
@@ -43,16 +44,17 @@ const { entry, drivers, trackSlugs } = Astro.props as {
 // sheets only for non-archive seasons. The island refetches for subscribers.
 const career = await fetchDriverCareer(entry.driverId);
 const t = career.totals;
-const active = isActive(career);
+const latest = latestRaced(drivers);
+const active = isActive(career, latest);
 const slugById = new Map(drivers.map((d) => [d.driverId, d.slug]));
 const driverHref = (id: string) => (slugById.has(id) ? `/drivers/${slugById.get(id)}` : null);
 
-const { lead, rest } = verdict(career);
+const { lead, rest } = verdict(career, latest);
 const description = `${lead ? `${lead} ` : ''}${rest}`.trim();
 // The current season gets its own line on the page, so the on-page verdict
 // leaves it out; the meta description keeps it.
 const showLive = !!(career.current && active);
-const pageRest = showLive ? verdict(career, { withCurrent: false }).rest : rest;
+const pageRest = showLive ? verdict(career, latest, { withCurrent: false }).rest : rest;
 const flag = flagEmoji(career.nationality);
 const yearsActive = career.firstSeason === career.lastSeason ? `${career.firstSeason}` : `${career.firstSeason}–${active ? 'present' : career.lastSeason}`;
 const teamNames = [...new Set(career.seasons.flatMap((s) => s.teams.map((tm) => tm.name)))];

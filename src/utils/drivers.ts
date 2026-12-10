@@ -1,4 +1,3 @@
-import { CURRENT_SEASON } from './constants';
 import type { CareerTeam, DriverCareer, DriverListItem } from '../types/driver';
 
 const API_BASE_URL = import.meta.env.PUBLIC_API_BASE_URL;
@@ -50,12 +49,19 @@ export async function fetchDriverCareer(driverId: string): Promise<DriverCareer>
 /** A title season: P1 in a championship that is decided (not still being run). */
 export const isTitle = (s: { position: number | null; provisional?: true }) => s.position === 1 && !s.provisional;
 
-/** A driver who raced this season. Derived at read time, never stored, so a
- *  career blob written last year does not keep calling a retiree "active". */
-export const isActive = (d: { lastSeason: number }) => d.lastSeason >= CURRENT_SEASON;
+/** The newest season anyone in the index raced: the current grid's season.
+ *  Not the calendar year: from 1 Jan to the first race the new year has no
+ *  results, and the grid stays the one that just finished. */
+export const latestRaced = (drivers: { lastSeason: number }[]) => Math.max(...drivers.map((d) => d.lastSeason));
 
-/** Where a season lives: the current one is the calculator's home page. */
-export const seasonHref = (season: number) => (season >= CURRENT_SEASON ? '/' : `/${season}`);
+/** A driver who raced in the newest season with results (see latestRaced).
+ *  Derived at read time, never stored, so a career blob written last year does
+ *  not keep calling a retiree "active". */
+export const isActive = (d: { lastSeason: number }, latest: number) => d.lastSeason >= latest;
+
+/** Where a season lives. Always /YYYY, never "/": driver pages are static, and
+ *  "/" changes season on 1 Jan while their HTML does not. */
+export const seasonHref = (season: number) => `/${season}`;
 
 // ---------------------------------------------------------------------------
 // Formatting
@@ -127,7 +133,7 @@ export function flagEmoji(nationality: string): string {
  * "2009 World Champion. Won 15 of 307 starts across 18 seasons, and outscored
  *  Lewis Hamilton over 58 races as teammates."
  */
-export function verdict(c: DriverCareer, { withCurrent = true } = {}): { lead: string; rest: string } {
+export function verdict(c: DriverCareer, latest: number, { withCurrent = true } = {}): { lead: string; rest: string } {
   const t = c.totals;
   const seasons = `${t.seasons} season${t.seasons === 1 ? '' : 's'}`;
   const lead =
@@ -157,7 +163,7 @@ export function verdict(c: DriverCareer, { withCurrent = true } = {}): { lead: s
   body += '.';
 
   // Off when the page shows the current season on its own line.
-  if (withCurrent && c.current && isActive(c)) {
+  if (withCurrent && c.current && isActive(c, latest)) {
     body += ` ${c.current.position ? ordinal(c.current.position) : 'Unclassified'} in ${c.current.season} with ${fmtPoints(c.current.points)} points.`;
   }
   return { lead, rest: body };

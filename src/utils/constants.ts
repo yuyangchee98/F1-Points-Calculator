@@ -1,4 +1,15 @@
-export const CURRENT_SEASON = 2026;
+/**
+ * The live season: the UTC calendar year, so "/" moves to the new season at
+ * 1 Jan 00:00 UTC with no deploy. In the browser this is read at page load.
+ *
+ * In .astro frontmatter it is the BUILD year, baked into static HTML until the
+ * next deploy. Keep it out of static markup where a stale year would mislead
+ * (link targets, "current season" labels); link /{year} instead.
+ *
+ * "Live" is not "has results": from 1 Jan to the first race the live season has
+ * none. Driver pages want the newest season with results (see utils/drivers.ts).
+ */
+export const CURRENT_SEASON = new Date().getUTCFullYear();
 
 export const getActiveSeason = () => window.INITIAL_YEAR || CURRENT_SEASON;
 
@@ -10,6 +21,7 @@ export const isPaidSeason = (year: number): boolean => year < PAID_SEASON_THRESH
 export const API_BASE_URL = import.meta.env.PUBLIC_API_BASE_URL;
 
 const SEASON_DRIVER_COUNT: { [key: number]: number } = {
+  2027: 22,
   2026: 22,
   2025: 20,
   2024: 20,
@@ -88,7 +100,10 @@ const SEASON_DRIVER_COUNT: { [key: number]: number } = {
 };
 
 export const getGridPositions = (season: number): number => {
-  return SEASON_DRIVER_COUNT[season];
+  if (SEASON_DRIVER_COUNT[season]) return SEASON_DRIVER_COUNT[season];
+  // A season newer than this table: assume last listed year's grid size.
+  const newest = Math.max(...Object.keys(SEASON_DRIVER_COUNT).map(Number));
+  return season > newest ? SEASON_DRIVER_COUNT[newest] : SEASON_DRIVER_COUNT[season];
 };
 
 export const SKELETON_CONFIG = {

@@ -41,6 +41,13 @@ const tileInRow = (layout: { row: number; col: number }[], row: number, col: num
   return best;
 };
 
+// Seasons after the live one (next year, once it has rules and a calendar),
+// newest first. Shown above the current-season card.
+const UPCOMING_YEARS = Object.keys(SEASON_RULES)
+  .map(Number)
+  .filter((y) => y > CURRENT_SEASON)
+  .sort((a, b) => b - a);
+
 const getSeasonUrl = (year: number): string =>
   year === CURRENT_SEASON ? '/' : `/${year}`;
 
@@ -75,6 +82,7 @@ const SeasonSelector: React.FC<Props> = ({ activeSeason }) => {
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const liveRef = useRef<HTMLAnchorElement>(null);
+  const nextRef = useRef<HTMLAnchorElement>(null);
   const tilesRef = useRef<Array<HTMLAnchorElement | null>>([]);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -154,6 +162,8 @@ const SeasonSelector: React.FC<Props> = ({ activeSeason }) => {
     const raf = requestAnimationFrame(() => {
       if (activeSeason === CURRENT_SEASON) {
         liveRef.current?.focus();
+      } else if (UPCOMING_YEARS.includes(activeSeason)) {
+        nextRef.current?.focus();
       } else {
         const idx = COMPLETED_YEARS.indexOf(activeSeason);
         (idx >= 0 ? tilesRef.current[idx] : tilesRef.current[0])?.focus();
@@ -255,6 +265,7 @@ const SeasonSelector: React.FC<Props> = ({ activeSeason }) => {
       handleGridKeyDown={handleGridKeyDown}
       handleLiveKeyDown={handleLiveKeyDown}
       liveRef={liveRef}
+      nextRef={nextRef}
       tilesRef={tilesRef}
       isMobile={isMobile}
     />
@@ -384,6 +395,7 @@ interface SheetContentsProps {
   handleGridKeyDown: (e: React.KeyboardEvent) => void;
   handleLiveKeyDown: (e: React.KeyboardEvent) => void;
   liveRef: React.RefObject<HTMLAnchorElement>;
+  nextRef: React.RefObject<HTMLAnchorElement>;
   tilesRef: React.MutableRefObject<Array<HTMLAnchorElement | null>>;
   isMobile: boolean;
 }
@@ -397,6 +409,7 @@ const SheetContents: React.FC<SheetContentsProps> = ({
   handleGridKeyDown,
   handleLiveKeyDown,
   liveRef,
+  nextRef,
   tilesRef,
   isMobile,
 }) => {
@@ -405,6 +418,34 @@ const SheetContents: React.FC<SheetContentsProps> = ({
 
   return (
     <>
+      {/* Next-season cards: the coming year, open before it goes live */}
+      {UPCOMING_YEARS.map((year, i) => {
+        const isSelected = activeSeason === year;
+        return (
+          <React.Fragment key={year}>
+            <a
+              ref={i === 0 ? nextRef : undefined}
+              href={getSeasonUrl(year)}
+              onMouseEnter={() => setFocusedYear(year)}
+              onFocus={() => setFocusedYear(year)}
+              aria-current={isSelected ? 'page' : undefined}
+              className={`relative block pl-[14px] pr-3.5 py-3 hover:bg-gray-50 focus-visible:outline-none focus-visible:bg-gray-50 transition-colors ${
+                isSelected ? 'bg-gray-50' : ''
+              }`}
+            >
+              {isSelected && (
+                <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-red-600" aria-hidden="true" />
+              )}
+              <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500">Next</span>
+              <div className={`${isMobile ? 'text-[17px]' : 'text-[15px]'} font-semibold text-gray-900 mt-0.5`}>
+                {year} Season
+              </div>
+            </a>
+            <div className="h-px bg-gray-200" aria-hidden="true" />
+          </React.Fragment>
+        );
+      })}
+
       {/* Current-season card */}
       <div className="relative">
         <span
@@ -426,7 +467,7 @@ const SheetContents: React.FC<SheetContentsProps> = ({
             <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500">
               Current
             </span>
-            {totalRaces > 0 && (
+            {isCurrentSelected && totalRaces > 0 && (
               <span className="text-xs text-gray-500">
                 {completedRaces} / {totalRaces}
               </span>

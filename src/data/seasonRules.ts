@@ -157,7 +157,14 @@ export const SEASON_RULES: Record<number, SeasonRules> = {
 
   2025: { sprintFormat: '2022+' },
   2026: { sprintFormat: '2022+' },
+  // Unchanged from 2026 (Wikipedia 2027 season article, Dec 2026). A year listed
+  // here gets a /YYYY page and a place in the season picker: add next year once
+  // its calendar is out (the results job fills its data from Wikipedia).
+  2027: { sprintFormat: '2022+' },
 };
+
+/** Newest season with rules: the last /YYYY page. Above the live season it is "Next". */
+export const LATEST_SEASON = Math.max(...Object.keys(SEASON_RULES).map(Number));
 
 export const SPRINT_POINTS: Record<SprintFormat, Record<number, number>> = {
   'none': {},

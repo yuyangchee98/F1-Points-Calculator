@@ -15,12 +15,14 @@ import {
   SECTION_BAR_TITLE_CLASS,
   PAGE_CONTAINER_CLASS,
 } from '../components/nav/sectionBar';
-import { fetchDriverIndex, flagEmoji, fmtPoints, isActive, teamSwatch } from '../utils/drivers';
+import { fetchDriverIndex, flagEmoji, fmtPoints, isActive, latestRaced, teamSwatch } from '../utils/drivers';
 import type { DriverListItem } from '../types/driver';
-import { CURRENT_SEASON } from '../utils/constants';
 import { currentGridStats, formHtml, type GridStat } from '../utils/currentGrid';
 
 const drivers = await fetchDriverIndex();
+// The current grid's season: the newest one with results (not the calendar year).
+const CURRENT_SEASON = latestRaced(drivers);
+const active = (d: DriverListItem) => isActive(d, CURRENT_SEASON);
 
 // Standing, points and recent form for the current grid, scored by the
 // calculator's engine. Best effort at build time: without it the cards fall
@@ -33,7 +35,7 @@ try {
   // Leave gridStats empty.
 }
 const current = drivers
-  .filter(isActive)
+  .filter(active)
   .sort((a, b) =>
     (gridStats[a.driverId]?.position ?? 99) - (gridStats[b.driverId]?.position ?? 99) ||
     a.teamName.localeCompare(b.teamName) || a.familyName.localeCompare(b.familyName));
@@ -55,7 +57,7 @@ const decades = (d: DriverListItem) => {
   return out.join(' ');
 };
 const ERAS = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
-const years = (d: DriverListItem) => (d.firstSeason === d.lastSeason ? `${d.firstSeason}` : `${d.firstSeason}–${isActive(d) ? 'now' : d.lastSeason}`);
+const years = (d: DriverListItem) => (d.firstSeason === d.lastSeason ? `${d.firstSeason}` : `${d.firstSeason}–${active(d) ? 'now' : d.lastSeason}`);
 
 const siteUrl = 'https://f1pointscalculator.chyuang.com';
 const schemaData = {
