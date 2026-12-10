@@ -271,6 +271,10 @@ const SeasonSelector: React.FC<Props> = ({ activeSeason }) => {
     />
   );
 
+  // Red dot while next season is open but "/" still shows this one (until
+  // 1 Jan). Not shown to people already on the next season's page.
+  const showNextDot = UPCOMING_YEARS.length > 0 && !UPCOMING_YEARS.includes(activeSeason);
+
   return (
     <div className="season-selector relative" ref={containerRef}>
       <button
@@ -281,9 +285,10 @@ const SeasonSelector: React.FC<Props> = ({ activeSeason }) => {
         }`}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        aria-label={`Choose season, currently ${activeSeason}`}
+        aria-label={`Choose season, currently ${activeSeason}${showNextDot ? `, ${UPCOMING_YEARS[0]} now open` : ''}`}
       >
         <span className="text-gray-900">{activeSeason}</span>
+        {showNextDot && <span className="w-1.5 h-1.5 rounded-full bg-brand" aria-hidden="true" />}
         <svg
           className={`h-3 w-3 text-gray-500 transition-transform ${
             isOpen ? 'rotate-180' : ''
@@ -436,7 +441,10 @@ const SheetContents: React.FC<SheetContentsProps> = ({
               {isSelected && (
                 <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-red-600" aria-hidden="true" />
               )}
-              <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500">Next</span>
+              <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500">
+                Next
+                {!isSelected && <span className="w-1.5 h-1.5 rounded-full bg-brand" aria-hidden="true" />}
+              </span>
               <div className={`${isMobile ? 'text-[17px]' : 'text-[15px]'} font-semibold text-gray-900 mt-0.5`}>
                 {year} Season
               </div>
