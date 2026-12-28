@@ -11,6 +11,8 @@ import { selectDriverStandings } from '../../store/selectors/resultsSelectors';
 import { selectLockedPredictions } from '../../store/selectors/lockedPredictionsSelectors';
 import { useAppDispatch } from '../../store';
 import { getActiveSeason, getGridPositions } from '../../utils/constants';
+import { getPointsForPositionWithSystem } from '../../data/pointsSystems';
+import { getSprintPoints } from '../../data/seasonRules';
 import { trackEvent, GA_EVENTS } from '../../utils/analytics';
 import type { Race } from '../../types';
 
@@ -48,6 +50,7 @@ const RaceGrid: React.FC<RaceGridProps> = ({
   const races = racesOverride || allRaces;
   const positionColumnMode = useSelector((state: RootState) => state.ui.positionColumnMode);
   const showConsensus = useSelector((state: RootState) => state.ui.showConsensus);
+  const selectedPointsSystem = useSelector((state: RootState) => state.ui.selectedPointsSystem);
   const driverStandings = useSelector(selectDriverStandings);
   const lockedPredictions = useSelector(selectLockedPredictions);
   const { isMobile, isTablet } = useWindowSize();
@@ -92,7 +95,18 @@ const RaceGrid: React.FC<RaceGridProps> = ({
   const virtualColumns = columnVirtualizer.getVirtualItems();
   const totalVirtualWidth = columnVirtualizer.getTotalSize();
 
-  const posCount = gridPositionCount ?? getGridPositions(getActiveSeason());
+  const activeSeason = getActiveSeason();
+  const posCount = gridPositionCount ?? getGridPositions(activeSeason);
+
+  // Last scoring position for GPs and Sprints under the active rules, used to
+  // draw a clean cutoff line (P8 on modern sprints, P10 on modern GPs) and dim
+  // empty non-scoring slots below it.
+  let maxGpScoringPos = 0;
+  let maxSprintScoringPos = 0;
+  for (let p = 1; p <= posCount; p++) {
+    if (getPointsForPositionWithSystem(p, selectedPointsSystem) > 0) maxGpScoringPos = p;
+    if (getSprintPoints(p, activeSeason) > 0) maxSprintScoringPos = p;
+  }
 
   const toolbarContent = toolbar !== undefined ? toolbar : (
     <GridToolbar
@@ -193,7 +207,15 @@ const RaceGrid: React.FC<RaceGridProps> = ({
                         );
                       })()}
                     </span>
-                    {/* Lock/Score badges */}
+                    {/* Sprint cutoff cue + Lock/Score badges */}
+                    {race.isSprint && maxSprintScoringPos > 0 && (
+                      <span
+                        className="text-[9px] leading-none font-bold tracking-wide uppercase bg-carbon-700 text-white px-1.5 py-0.5 rounded-sm"
+                        title={`Sprint race: top ${maxSprintScoringPos} score points`}
+                      >
+                        Top {maxSprintScoringPos}
+                      </span>
+                    )}
                     {hasScore ? (
                       <span
                         className="text-2xs bg-carbon-100 text-ink-secondary px-1.5 py-0.5 rounded-sm font-semibold tnum"
@@ -280,12 +302,17 @@ const RaceGrid: React.FC<RaceGridProps> = ({
                 <div style={{ position: 'relative', width: totalVirtualWidth, height: ROW_HEIGHT }}>
                   {virtualColumns.map(virtualColumn => {
                     const race = races[virtualColumn.index];
+                    const cutoffPos = race.isSprint ? maxSprintScoringPos : maxGpScoringPos;
+                    const isNonScoring = cutoffPos > 0 && position > cutoffPos;
+                    const isPointsCutoff = cutoffPos > 0 && cutoffPos < posCount && position === cutoffPos;
 
                     return (
                       <RaceColumn
                         key={`${race.id}-${position}`}
                         race={race}
                         position={position}
+                        isNonScoring={isNonScoring}
+                        isPointsCutoff={isPointsCutoff}
                         style={{
                           position: 'absolute',
                           left: virtualColumn.start,

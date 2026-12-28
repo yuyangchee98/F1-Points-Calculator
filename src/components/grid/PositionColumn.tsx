@@ -1,8 +1,10 @@
 import React from 'react';
 import { useSelector } from 'react-redux';
 import type { DriverStanding } from '../../types';
+import type { RootState } from '../../store';
 import { selectDriversByIdMap, getDriverLastName, selectTeamsByIdMap } from '../../store/selectors/dataSelectors';
 import { getContrastText } from '../../utils/color';
+import { getPointsForPositionWithSystem } from '../../data/pointsSystems';
 
 interface PositionColumnProps {
   position: number;
@@ -14,6 +16,7 @@ interface PositionColumnProps {
 const PositionColumn: React.FC<PositionColumnProps> = ({ position, mode = 'position', standings = [], style }) => {
   const driverById = useSelector(selectDriversByIdMap);
   const teamById = useSelector(selectTeamsByIdMap);
+  const selectedPointsSystem = useSelector((state: RootState) => state.ui.selectedPointsSystem);
 
   const standingDriver = mode === 'standings' && standings[position - 1];
   const driver = standingDriver ? driverById[standingDriver.driverId] : null;
@@ -24,16 +27,29 @@ const PositionColumn: React.FC<PositionColumnProps> = ({ position, mode = 'posit
   const teamColor = getContrastText(rawTeamColor) === '#ffffff' ? rawTeamColor : 'rgb(var(--text-primary))';
 
   const isPodium = mode === 'position' && position <= 3;
+  const gpPoints = mode === 'position' ? getPointsForPositionWithSystem(position, selectedPointsSystem) : 0;
+  const isNonScoring = mode === 'position' && gpPoints === 0;
 
   return (
     <div
-      className={`position sticky left-0 z-sticky flex items-center justify-center ${isPodium ? 'position-podium' : ''}`}
+      className={`position sticky left-0 z-sticky flex items-center justify-center ${isPodium ? 'position-podium' : ''} ${isNonScoring ? 'opacity-60' : ''}`}
       data-position={position}
-      title={mode === 'standings' && driver && standingDriver ? `${driver.givenName} ${driver.familyName} - ${standingDriver.points} pts` : `Position ${position}`}
+      title={
+        mode === 'standings' && driver && standingDriver
+          ? `${driver.givenName} ${driver.familyName} - ${standingDriver.points} pts`
+          : `Position ${position}${gpPoints > 0 ? ` (${gpPoints} pts)` : ' (no GP points)'}`
+      }
       style={style}
     >
       {mode === 'position' ? (
-        <span className="font-bold">{position}</span>
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span className="font-bold tnum">{position}</span>
+          {gpPoints > 0 && (
+            <span className={`text-[10px] font-medium tnum ${isPodium ? 'text-white/75' : 'text-ink-muted'}`}>
+              {gpPoints} {gpPoints === 1 ? 'pt' : 'pts'}
+            </span>
+          )}
+        </div>
       ) : (
         <div className="flex flex-col items-center justify-center py-1">
           <span className="text-2xs text-ink-muted font-semibold tnum">{position}</span>

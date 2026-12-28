@@ -28,6 +28,7 @@ interface GridToolbarProps {
   onToggleOfficialResults: () => void;
   onOpenHistory: () => void;
   onOpenExport: () => void;
+  onRetrySave?: () => void;
   showOfficialResults: boolean;
   onToggleConsensus: () => void;
   showConsensus: boolean;
@@ -44,6 +45,7 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
   onToggleOfficialResults,
   onOpenHistory,
   onOpenExport,
+  onRetrySave,
   showOfficialResults,
   onToggleConsensus,
   showConsensus,
@@ -53,6 +55,8 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
   const isCurrentSeason = getActiveSeason() === CURRENT_SEASON;
   const dispatch = useAppDispatch();
   const mobileView = useSelector((state: RootState) => state.ui.mobileView);
+  const saveStatus = useSelector((state: RootState) => state.predictions.saveStatus);
+  const isDirty = useSelector((state: RootState) => state.predictions.isDirty);
   const [showHowToUse, setShowHowToUse] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
@@ -202,6 +206,42 @@ const GridToolbar: React.FC<GridToolbarProps> = ({
 
           {/* Spacer */}
           <div className="flex-1 min-w-0" />
+
+          {(saveStatus !== 'idle' || isDirty) && (
+            saveStatus === 'error' ? (
+              <button
+                type="button"
+                onClick={() => onRetrySave?.()}
+                className="shrink-0 inline-flex items-center gap-1 h-7 sm:h-8 px-2 rounded-md text-xs font-medium text-warning bg-amber-50 border border-amber-200 hover:bg-amber-100 transition-colors"
+                title="Saved on this device — click to retry cloud sync"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-warning shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Retry save</span>
+              </button>
+            ) : (isDirty || saveStatus === 'saving') ? (
+              <span
+                className="shrink-0 inline-flex items-center gap-1.5 px-2 text-xs text-ink-muted select-none"
+                title="Saving predictions automatically…"
+                aria-live="polite"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-carbon-400 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Saving…</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenHistory}
+                className="shrink-0 inline-flex items-center gap-1 h-7 sm:h-8 px-2 rounded-md text-xs font-medium text-success hover:bg-carbon-100 transition-colors"
+                title="Predictions saved automatically — open Version History"
+                aria-label="Predictions saved — open Version History"
+              >
+                <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                </svg>
+                <span className="hidden sm:inline">Saved</span>
+              </button>
+            )
+          )}
 
           <Button
             onClick={onReset}

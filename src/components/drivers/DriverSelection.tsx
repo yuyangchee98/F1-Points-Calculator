@@ -5,18 +5,22 @@ import type { RootState } from '../../store';
 import { selectDriver } from '../../store/slices/uiSlice';
 import DriverCard from './DriverCard';
 import { useAppDispatch } from '../../store';
-import { getDriverLastName } from '../../store/selectors/dataSelectors';
+import { getDriverLastName, selectPickerDrivers } from '../../store/selectors/dataSelectors';
 import { useGridContext } from '../../contexts/GridContext';
 import { ItemTypes, type DriverDragItem } from '../../types/dragTypes';
 
 const DriverSelection: React.FC = () => {
   const dispatch = useAppDispatch();
-  const allDrivers = useSelector((state: RootState) => state.seasonData.drivers);
+  const { primary: primaryDrivers, reserves: reserveDrivers } = useSelector(selectPickerDrivers);
   const selectedDriverId = useSelector((state: RootState) => state.ui.selectedDriver);
-  // Start collapsed on smaller screens to preserve grid space
-  const [isExpanded, setIsExpanded] = useState(() => window.innerWidth >= 1024);
+  // Start open on tablets and desktops (>= 768px); collapsed only on narrow screens.
+  const [isExpanded, setIsExpanded] = useState(() => window.innerWidth >= 768);
+  const [showReserves, setShowReserves] = useState(false);
 
-  const drivers = allDrivers;
+  const hasSelectedReserve = !!selectedDriverId && reserveDrivers.some(d => d.id === selectedDriverId);
+  const drivers = showReserves || hasSelectedReserve
+    ? [...primaryDrivers, ...reserveDrivers]
+    : primaryDrivers;
 
   // Dropping a card from the grid back on the pool takes it out of that race.
   const { clearPosition } = useGridContext();
@@ -33,14 +37,24 @@ const DriverSelection: React.FC = () => {
     } else {
       dispatch(selectDriver(driverId));
     }
-
-    setIsExpanded(false);
   };
 
   return (
     <div ref={poolDrop} className={`mb-1.5 rounded-lg transition-shadow ${removing ? 'ring-2 ring-brand' : ''}`} title={removing ? 'Drop to remove from the race' : undefined}>
       <div className="flex justify-between items-center mb-1">
-        <h2 className="text-2xs font-semibold text-ink-muted uppercase tracking-wider">Drivers</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-2xs font-semibold text-ink-muted uppercase tracking-wider">Drivers</h2>
+          {reserveDrivers.length > 0 && isExpanded && (
+            <button
+              type="button"
+              onClick={() => setShowReserves(v => !v)}
+              className="text-2xs font-medium text-ink-muted hover:text-ink px-1.5 py-0.5 rounded border border-dashed border-carbon-300 transition-colors"
+              aria-expanded={showReserves || hasSelectedReserve}
+            >
+              {showReserves || hasSelectedReserve ? 'Hide reserves' : `+${reserveDrivers.length} reserves`}
+            </button>
+          )}
+        </div>
         <button
           id="driver-toggle-button"
           className="text-xs text-ink-muted hover:text-ink flex items-center gap-1 transition-colors"

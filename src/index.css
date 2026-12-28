@@ -380,6 +380,29 @@ body {
     @apply bg-carbon-100;
   }
 
+  /* Empty slots past the points cutoff (P9+ on Sprints, P11+ on modern GPs)
+     recede quietly so users immediately recognize where points stop. */
+  .race-slot.non-scoring-slot {
+    opacity: 0.55;
+  }
+
+  /* Hairline marker below the last points-paying position of each column
+     (P8 on modern Sprints, P10 on modern GPs). */
+  .race-slot.points-cutoff-slot {
+    position: relative;
+  }
+  .race-slot.points-cutoff-slot::after {
+    content: '';
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    bottom: -4px;
+    height: 2px;
+    border-radius: 1px;
+    background-color: rgb(var(--success) / 0.45);
+    pointer-events: none;
+  }
+
   .race-slot:has(.grid-card-wrapper) {
     @apply border-solid border-transparent bg-transparent;
   }

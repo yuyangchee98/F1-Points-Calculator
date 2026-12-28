@@ -23,9 +23,17 @@ interface RaceColumnProps {
   race: Race;
   position: number;
   style?: React.CSSProperties;
+  isNonScoring?: boolean;
+  isPointsCutoff?: boolean;
 }
 
-const RaceColumn: React.FC<RaceColumnProps> = ({ race, position, style }) => {
+const RaceColumn: React.FC<RaceColumnProps> = ({
+  race,
+  position,
+  style,
+  isNonScoring = false,
+  isPointsCutoff = false,
+}) => {
   const dispatch = useAppDispatch();
   const {
     positions,
@@ -278,6 +286,8 @@ const RaceColumn: React.FC<RaceColumnProps> = ({ race, position, style }) => {
   const slotClasses = [
     'race-slot',
     race.isSprint ? 'sprint' : '',
+    isNonScoring && !driver ? 'non-scoring-slot' : '',
+    isPointsCutoff ? 'points-cutoff-slot' : '',
     selectedDriverId ? 'highlight-slot' : '',
     isOfficialResult ? 'official-result-styling' : '',
     race.completed ? 'completed-race' : '',

@@ -39,6 +39,14 @@ export const predictionSlice = createSlice({
         state.forceNewVersion = false;
       }
     },
+    setSaveStatus: (state, action: PayloadAction<SaveStatus>) => {
+      state.saveStatus = action.payload;
+    },
+    setRestoredFromDraft: (state, action: PayloadAction<{ timestamp: string }>) => {
+      state.lastSaveTimestamp = action.payload.timestamp;
+      state.saveStatus = 'saved';
+      state.isDirty = false;
+    },
     markDirty: (state) => {
       state.isDirty = true;
       if (state.saveStatus === 'saved') {
@@ -51,5 +59,12 @@ export const predictionSlice = createSlice({
   },
 });
 
-export const { setFingerprint, setSaveInfo, markDirty, requestNewVersion } = predictionSlice.actions;
+export const {
+  setFingerprint,
+  setSaveInfo,
+  setSaveStatus,
+  setRestoredFromDraft,
+  markDirty,
+  requestNewVersion,
+} = predictionSlice.actions;
 export default predictionSlice.reducer;

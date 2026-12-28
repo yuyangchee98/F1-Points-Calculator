@@ -183,7 +183,7 @@ const VersionHistory: React.FC<VersionHistoryProps> = ({ onClose, onLoadVersion 
                               </span>
                               {isLatest && (
                                 <span className="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full">
-                                  Current
+                                  Latest
                                 </span>
                               )}
                               <span className="text-sm text-gray-500">
@@ -193,14 +193,12 @@ const VersionHistory: React.FC<VersionHistoryProps> = ({ onClose, onLoadVersion 
                             
                           </div>
                           
-                          {!isLatest && (
-                            <button
-                              onClick={() => handleLoadVersion(version.version)}
-                              className="ml-4 px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
-                            >
-                              Load
-                            </button>
-                          )}
+                          <button
+                            onClick={() => handleLoadVersion(version.version)}
+                            className="ml-4 px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
+                          >
+                            Load
+                          </button>
                         </div>
                       </div>
                     </div>

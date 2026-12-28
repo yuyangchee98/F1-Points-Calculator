@@ -3,7 +3,8 @@ import { useSelector } from 'react-redux';
 import LazyDndProvider from './components/common/LazyDndProvider';
 import { initializeUiState, setMobileView, syncPointsSystemForYear, toggleConsensus, toggleOfficialResults as toggleOfficialResultsUI } from './store/slices/uiSlice';
 import type { RootState } from './store';
-import { moveDriver, resetGrid, toggleOfficialResults } from './store/slices/gridSlice';
+import { hydratePredictions, resetGrid, toggleOfficialResults } from './store/slices/gridSlice';
+import { writeDraft } from './utils/predictionDraft';
 import { fetchLockedPredictions } from './store/slices/lockedPredictionsSlice';
 import { loadPrediction, type UserIdentifier } from './api/predictions';
 import useRaceResults from './hooks/useRaceResults';
@@ -46,7 +47,7 @@ const App: React.FC<{ year?: string }> = ({ year }) => {
     }
   }, [year]);
   useRaceResults(activeSeason);
-  useAutoSave();
+  const { save } = useAutoSave(activeSeason);
   const mobileView = useSelector((state: RootState) => state.ui.mobileView);
   const showOfficialResults = useSelector((state: RootState) => state.ui.showOfficialResults);
   const showConsensus = useSelector((state: RootState) => state.ui.showConsensus);
@@ -107,16 +108,8 @@ const App: React.FC<{ year?: string }> = ({ year }) => {
       const prediction = await loadPrediction(identifier, version, activeSeason);
       if (prediction && prediction.grid) {
         dispatch(resetGrid());
-
-        prediction.grid.forEach(pos => {
-          if (pos.driverId && !pos.isOfficialResult) {
-            dispatch(moveDriver({
-              driverId: pos.driverId,
-              toRaceId: pos.raceId,
-              toPosition: pos.position
-            }));
-          }
-        });
+        dispatch(hydratePredictions(prediction.grid));
+        writeDraft(activeSeason, prediction.grid, prediction.pointsSystem);
 
         setShowHistory(false);
       }
@@ -158,6 +151,7 @@ const App: React.FC<{ year?: string }> = ({ year }) => {
           onToggleOfficialResults={handleToggleOfficialResults}
           onOpenHistory={() => setShowHistory(true)}
           onOpenExport={() => setShowExport(true)}
+          onRetrySave={() => save(true)}
           showOfficialResults={showOfficialResults}
           onToggleConsensus={handleToggleConsensus}
           showConsensus={showConsensus}

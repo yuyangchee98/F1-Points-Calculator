@@ -229,6 +229,52 @@ export const gridSlice = createSlice({
           targetPosition.hasFastestLap = true;
         }
       }
+    },
+
+    /**
+     * Restore saved user picks onto an initialized grid without clobbering
+     * official results (e.g. races that completed since the user last visited)
+     * and without triggering dirty/autosave tracking.
+     */
+    hydratePredictions: (state, action: PayloadAction<Array<{
+      raceId: string;
+      position: number;
+      driverId: string | null;
+      isOfficialResult?: boolean;
+      hasFastestLap?: boolean;
+    }>>) => {
+      for (const pick of action.payload) {
+        if (!pick.driverId || pick.isOfficialResult) continue;
+
+        const targetIndex = state.positions.findIndex(
+          p => p.raceId === pick.raceId && p.position === pick.position
+        );
+        if (targetIndex === -1 || state.positions[targetIndex].isOfficialResult) continue;
+
+        // If this driver already holds an official result in the same race,
+        // skip restoring their older prediction so we never double-count them.
+        const hasOfficialInRace = state.positions.some(
+          p => p.raceId === pick.raceId && p.driverId === pick.driverId && p.isOfficialResult
+        );
+        if (hasOfficialInRace) continue;
+
+        state.positions.forEach((pos, idx) => {
+          if (
+            pos.raceId === pick.raceId &&
+            pos.driverId === pick.driverId &&
+            !pos.isOfficialResult &&
+            idx !== targetIndex
+          ) {
+            state.positions[idx].driverId = null;
+            state.positions[idx].hasFastestLap = false;
+          }
+        });
+
+        state.positions[targetIndex].driverId = pick.driverId;
+        state.positions[targetIndex].isOfficialResult = false;
+        state.positions[targetIndex].teamId = undefined;
+        state.positions[targetIndex].hasFastestLap = !!pick.hasFastestLap;
+      }
     }
   },
   extraReducers: (builder) => {
@@ -249,7 +295,8 @@ export const {
   clearPosition,
   fillRestOfSeason,
   clearEverything,
-  setFastestLap
+  setFastestLap,
+  hydratePredictions
 } = gridSlice.actions;
 
 export default gridSlice.reducer;

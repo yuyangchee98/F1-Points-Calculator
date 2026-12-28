@@ -7,7 +7,9 @@ import useSwipe from '../../hooks/useSwipe';
 import { getActiveSeason, getGridPositions } from '../../utils/constants';
 import { toggleConsensus, selectDriver } from '../../store/slices/uiSlice';
 import { selectLockedPredictions } from '../../store/selectors/lockedPredictionsSelectors';
-import { selectTeamsByIdMap, getDriverLastName } from '../../store/selectors/dataSelectors';
+import { selectTeamsByIdMap, selectPickerDrivers, getDriverLastName } from '../../store/selectors/dataSelectors';
+import { getPointsForPositionWithSystem } from '../../data/pointsSystems';
+import { getSprintPoints } from '../../data/seasonRules';
 import TeamColorStripe from '../common/TeamColorStripe';
 import { useAppDispatch } from '../../store';
 import { trackEvent, GA_EVENTS } from '../../utils/analytics';
@@ -41,15 +43,22 @@ const MobileRaceCardView: React.FC<MobileRaceCardViewProps> = ({
 }) => {
   const dispatch = useAppDispatch();
   const races = useSelector((state: RootState) => state.seasonData.races);
-  const drivers = useSelector((state: RootState) => state.seasonData.drivers);
+  const { primary: primaryDrivers, reserves: reserveDrivers } = useSelector(selectPickerDrivers);
   const selectedDriverId = useSelector((state: RootState) => state.ui.selectedDriver);
+  const selectedPointsSystem = useSelector((state: RootState) => state.ui.selectedPointsSystem);
   const showConsensus = useSelector((state: RootState) => state.ui.showConsensus);
   const lockedPredictions = useSelector(selectLockedPredictions);
   const teamById = useSelector(selectTeamsByIdMap);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [driverStripExpanded, setDriverStripExpanded] = useState(true);
+  const [showReserves, setShowReserves] = useState(false);
   const selectedDriverRef = useRef<HTMLButtonElement | null>(null);
+
+  const hasSelectedReserve = !!selectedDriverId && reserveDrivers.some(d => d.id === selectedDriverId);
+  const visibleDrivers = showReserves || hasSelectedReserve
+    ? [...primaryDrivers, ...reserveDrivers]
+    : primaryDrivers;
 
   // Initialize to first upcoming race
   useEffect(() => {
@@ -222,12 +231,12 @@ const MobileRaceCardView: React.FC<MobileRaceCardViewProps> = ({
         </button>
 
         <div
-          className={`overflow-hidden transition-[max-height] duration-300 ease-in-out ${
-            driverStripExpanded ? 'max-h-60' : 'max-h-0'
+          className={`transition-[max-height] duration-300 ease-in-out ${
+            driverStripExpanded ? 'max-h-64 overflow-y-auto overscroll-contain' : 'max-h-0 overflow-hidden'
           }`}
         >
           <div className="flex flex-wrap gap-1.5 px-2.5 pb-2">
-            {drivers.map(driver => {
+            {visibleDrivers.map(driver => {
               const team = teamById[driver.team];
               const isSelected = selectedDriverId === driver.id;
               return (
@@ -247,6 +256,16 @@ const MobileRaceCardView: React.FC<MobileRaceCardViewProps> = ({
                 </button>
               );
             })}
+            {reserveDrivers.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowReserves(v => !v)}
+                className="flex items-center py-1.5 px-2.5 rounded-md text-xs font-medium border border-dashed border-carbon-300 text-ink-muted active:bg-carbon-100 transition-colors"
+                aria-expanded={showReserves || hasSelectedReserve}
+              >
+                {showReserves || hasSelectedReserve ? 'Hide reserves' : `+${reserveDrivers.length} reserves`}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -258,28 +277,42 @@ const MobileRaceCardView: React.FC<MobileRaceCardViewProps> = ({
         key={race.id}
       >
         <div className="grid grid-cols-2 gap-x-2 gap-y-1">
-          {Array.from({ length: posCount }, (_, i) => i + 1).map(position => (
-            <div key={position} className="flex items-center gap-1.5">
-              <div
-                className={`w-8 shrink-0 text-center text-xs font-display font-bold rounded-sm py-0.5 tnum ${
-                  position <= 3
-                    ? 'bg-carbon-900 text-white'
-                    : position <= 10
-                    ? 'bg-carbon-200 text-carbon-700'
-                    : 'bg-carbon-100 text-ink-muted'
-                }`}
-              >
-                P{position}
+          {Array.from({ length: posCount }, (_, i) => i + 1).map(position => {
+            const season = getActiveSeason();
+            const pts = race.isSprint
+              ? getSprintPoints(position, season)
+              : getPointsForPositionWithSystem(position, selectedPointsSystem);
+            const scores = pts > 0;
+            return (
+              <div key={position} className="flex items-center gap-1.5">
+                <div
+                  className={`w-9 shrink-0 text-center rounded-sm py-0.5 tnum leading-tight ${
+                    position <= 3
+                      ? 'bg-carbon-900 text-white'
+                      : scores
+                      ? 'bg-carbon-200 text-carbon-700'
+                      : 'bg-carbon-100 text-ink-muted opacity-70'
+                  }`}
+                  title={scores ? `P${position} · ${pts} pts` : `P${position} · no points`}
+                >
+                  <div className="text-xs font-display font-bold">P{position}</div>
+                  {scores && (
+                    <div className={`text-[9px] font-semibold ${position <= 3 ? 'text-white/75' : 'text-ink-muted'}`}>
+                      +{pts}
+                    </div>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0 overflow-hidden" style={{ height: ROW_HEIGHT }}>
+                  <RaceColumn
+                    race={race}
+                    position={position}
+                    isNonScoring={!scores}
+                    style={{ width: '100%', height: '100%' }}
+                  />
+                </div>
               </div>
-              <div className="flex-1 min-w-0 overflow-hidden" style={{ height: ROW_HEIGHT }}>
-                <RaceColumn
-                  race={race}
-                  position={position}
-                  style={{ width: '100%', height: '100%' }}
-                />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
