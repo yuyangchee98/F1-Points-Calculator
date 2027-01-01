@@ -4,6 +4,7 @@ import type { RootState } from '../../store';
 import RaceColumn from './RaceColumn';
 import GridToolbar from './GridToolbar';
 import useSwipe from '../../hooks/useSwipe';
+import { useGridContext } from '../../contexts/GridContext';
 import { getActiveSeason, getGridPositions } from '../../utils/constants';
 import { toggleConsensus, selectDriver } from '../../store/slices/uiSlice';
 import { selectLockedPredictions } from '../../store/selectors/lockedPredictionsSelectors';
@@ -26,6 +27,7 @@ interface MobileRaceCardViewProps {
    * escape hatch on RaceGrid; omit for the built-in toolbar.
    */
   toolbar?: React.ReactNode;
+  onAnnounce?: (msg: string) => void;
 }
 
 const ROW_HEIGHT = 48;
@@ -40,8 +42,10 @@ const MobileRaceCardView: React.FC<MobileRaceCardViewProps> = ({
   onOpenExport,
   showOfficialResults,
   toolbar,
+  onAnnounce,
 }) => {
   const dispatch = useAppDispatch();
+  const { positions: gridPositions } = useGridContext();
   const races = useSelector((state: RootState) => state.seasonData.races);
   const { primary: primaryDrivers, reserves: reserveDrivers } = useSelector(selectPickerDrivers);
   const selectedDriverId = useSelector((state: RootState) => state.ui.selectedDriver);
@@ -53,7 +57,25 @@ const MobileRaceCardView: React.FC<MobileRaceCardViewProps> = ({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [driverStripExpanded, setDriverStripExpanded] = useState(true);
   const [showReserves, setShowReserves] = useState(false);
+  const [pulseDriverStrip, setPulseDriverStrip] = useState(false);
+  const pulseTimerRef = useRef<number | null>(null);
   const selectedDriverRef = useRef<HTMLButtonElement | null>(null);
+
+  const handleNudgeDriverStrip = useCallback(() => {
+    setDriverStripExpanded(true);
+    setPulseDriverStrip(true);
+    if (pulseTimerRef.current) window.clearTimeout(pulseTimerRef.current);
+    pulseTimerRef.current = window.setTimeout(() => {
+      setPulseDriverStrip(false);
+      pulseTimerRef.current = null;
+    }, 900);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (pulseTimerRef.current) window.clearTimeout(pulseTimerRef.current);
+    };
+  }, []);
 
   const hasSelectedReserve = !!selectedDriverId && reserveDrivers.some(d => d.id === selectedDriverId);
   const visibleDrivers = showReserves || hasSelectedReserve
@@ -231,9 +253,9 @@ const MobileRaceCardView: React.FC<MobileRaceCardViewProps> = ({
         </button>
 
         <div
-          className={`transition-[max-height] duration-300 ease-in-out ${
+          className={`transition-all duration-200 ease-in-out ${
             driverStripExpanded ? 'max-h-64 overflow-y-auto overscroll-contain' : 'max-h-0 overflow-hidden'
-          }`}
+          } ${pulseDriverStrip ? 'bg-blue-50/80 ring-2 ring-inset ring-interactive/50' : ''}`}
         >
           <div className="flex flex-wrap gap-1.5 px-2.5 pb-2">
             {visibleDrivers.map(driver => {
@@ -277,42 +299,64 @@ const MobileRaceCardView: React.FC<MobileRaceCardViewProps> = ({
         key={race.id}
       >
         <div className="grid grid-cols-2 gap-x-2 gap-y-1">
-          {Array.from({ length: posCount }, (_, i) => i + 1).map(position => {
-            const season = getActiveSeason();
-            const pts = race.isSprint
-              ? getSprintPoints(position, season)
-              : getPointsForPositionWithSystem(position, selectedPointsSystem);
-            const scores = pts > 0;
-            return (
-              <div key={position} className="flex items-center gap-1.5">
-                <div
-                  className={`w-9 shrink-0 text-center rounded-sm py-0.5 tnum leading-tight ${
-                    position <= 3
-                      ? 'bg-carbon-900 text-white'
-                      : scores
-                      ? 'bg-carbon-200 text-carbon-700'
-                      : 'bg-carbon-100 text-ink-muted opacity-70'
-                  }`}
-                  title={scores ? `P${position} · ${pts} pts` : `P${position} · no points`}
-                >
-                  <div className="text-xs font-display font-bold">P{position}</div>
-                  {scores && (
-                    <div className={`text-[9px] font-semibold ${position <= 3 ? 'text-white/75' : 'text-ink-muted'}`}>
-                      +{pts}
-                    </div>
-                  )}
-                </div>
-                <div className="flex-1 min-w-0 overflow-hidden" style={{ height: ROW_HEIGHT }}>
-                  <RaceColumn
-                    race={race}
-                    position={position}
-                    isNonScoring={!scores}
-                    style={{ width: '100%', height: '100%' }}
-                  />
-                </div>
-              </div>
+          {(() => {
+            const filledSet = new Set(
+              gridPositions
+                .filter(p => p.raceId === race.id && p.driverId)
+                .map(p => p.position)
             );
-          })}
+            let firstEmptyPos = -1;
+            for (let p = 1; p <= posCount; p++) {
+              if (!filledSet.has(p)) {
+                firstEmptyPos = p;
+                break;
+              }
+            }
+            const isRaceEmpty = filledSet.size === 0;
+
+            return Array.from({ length: posCount }, (_, i) => i + 1).map(position => {
+              const season = getActiveSeason();
+              const pts = race.isSprint
+                ? getSprintPoints(position, season)
+                : getPointsForPositionWithSystem(position, selectedPointsSystem);
+              const scores = pts > 0;
+              return (
+                <div key={position} className="flex items-center gap-1.5">
+                  <div
+                    className={`w-9 shrink-0 text-center rounded-sm py-0.5 tnum leading-tight ${
+                      position <= 3
+                        ? 'bg-carbon-900 text-white'
+                        : scores
+                        ? 'bg-carbon-200 text-carbon-700'
+                        : 'bg-carbon-100 text-ink-muted opacity-70'
+                    }`}
+                    title={scores ? `P${position} · ${pts} pts` : `P${position} · no points`}
+                  >
+                    <div className="text-xs font-display font-bold">P{position}</div>
+                    {scores && (
+                      <div className={`text-[9px] font-semibold ${position <= 3 ? 'text-white/75' : 'text-ink-muted'}`}>
+                        +{pts}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0 overflow-hidden" style={{ height: ROW_HEIGHT }}>
+                    <RaceColumn
+                      race={race}
+                      position={position}
+                      maxPosition={posCount}
+                      isNonScoring={!scores}
+                      isFirstEmptyInRace={position === firstEmptyPos}
+                      showEmptyP1Hint={isRaceEmpty}
+                      isMobile={true}
+                      onEmptySlotNudge={handleNudgeDriverStrip}
+                      onAnnounce={onAnnounce}
+                      style={{ width: '100%', height: '100%' }}
+                    />
+                  </div>
+                </div>
+              );
+            });
+          })()}
         </div>
       </div>
     </div>

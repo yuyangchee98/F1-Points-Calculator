@@ -161,6 +161,28 @@ export const competeGridSlice = createSlice({
       }));
     },
 
+    clearRace: (state, action: PayloadAction<{ raceId: string }>) => {
+      state.positions.forEach(pos => {
+        if (pos.raceId === action.payload.raceId) {
+          pos.driverId = null;
+        }
+      });
+    },
+
+    hydrateRacePositions: (
+      state,
+      action: PayloadAction<{ raceId: string; picks: Array<{ position: number; driverId: string }> }>
+    ) => {
+      const { raceId, picks } = action.payload;
+      const byPos = new Map(picks.map(p => [p.position, p.driverId]));
+      state.positions.forEach(pos => {
+        if (pos.raceId === raceId) {
+          pos.driverId = byPos.get(pos.position) ?? null;
+          pos.isOfficialResult = false;
+        }
+      });
+    },
+
     setFastestLap: (state, action: PayloadAction<{ raceId: string; driverId: string | null }>) => {
       const { raceId, driverId } = action.payload;
 
@@ -197,6 +219,8 @@ export const {
   clearPosition: competeGridClearPosition,
   fillRestOfSeason: competeGridFillRestOfSeason,
   clearEverything: competeGridClearEverything,
+  clearRace: competeGridClearRace,
+  hydrateRacePositions: competeGridHydrateRace,
   setFastestLap: competeGridSetFastestLap
 } = competeGridSlice.actions;
 

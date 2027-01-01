@@ -9,7 +9,11 @@ import { getDriverLastName, selectPickerDrivers } from '../../store/selectors/da
 import { useGridContext } from '../../contexts/GridContext';
 import { ItemTypes, type DriverDragItem } from '../../types/dragTypes';
 
-const DriverSelection: React.FC = () => {
+interface DriverSelectionProps {
+  highlighted?: boolean;
+}
+
+const DriverSelection: React.FC<DriverSelectionProps> = ({ highlighted = false }) => {
   const dispatch = useAppDispatch();
   const { primary: primaryDrivers, reserves: reserveDrivers } = useSelector(selectPickerDrivers);
   const selectedDriverId = useSelector((state: RootState) => state.ui.selectedDriver);
@@ -43,7 +47,13 @@ const DriverSelection: React.FC = () => {
     <div ref={poolDrop} className={`mb-1.5 rounded-lg transition-shadow ${removing ? 'ring-2 ring-brand' : ''}`} title={removing ? 'Drop to remove from the race' : undefined}>
       <div className="flex justify-between items-center mb-1">
         <div className="flex items-center gap-2">
-          <h2 className="text-2xs font-semibold text-ink-muted uppercase tracking-wider">Drivers</h2>
+          <h2
+            className={`text-2xs font-semibold uppercase tracking-wider transition-colors ${
+              highlighted ? 'text-interactive' : 'text-ink-muted'
+            }`}
+          >
+            {highlighted ? 'Drivers — drag or click one' : 'Drivers'}
+          </h2>
           {reserveDrivers.length > 0 && isExpanded && (
             <button
               type="button"
@@ -85,8 +95,9 @@ const DriverSelection: React.FC = () => {
         className={`
           grid gap-1
           ${isExpanded ? 'max-h-[25vh] lg:max-h-[35vh] opacity-100 overflow-y-auto' : 'max-h-0 opacity-0'}
-          overflow-hidden transition-[max-height,opacity] duration-300 ease-in-out
-          p-1.5 bg-surface-sunken rounded-lg border
+          overflow-hidden transition-all duration-200 ease-in-out
+          p-1.5 rounded-lg border
+          ${highlighted ? 'bg-blue-50/70 border-interactive ring-2 ring-interactive/40' : 'bg-surface-sunken'}
         `}
         style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))' }}
       >

@@ -22,17 +22,31 @@ import { hasFastestLapPoint } from '../../data/seasonRules';
 interface RaceColumnProps {
   race: Race;
   position: number;
+  maxPosition?: number;
   style?: React.CSSProperties;
   isNonScoring?: boolean;
   isPointsCutoff?: boolean;
+  isFirstEmptyInRace?: boolean;
+  showEmptyP1Hint?: boolean;
+  isMobile?: boolean;
+  onEmptySlotHoverChange?: (hovering: boolean) => void;
+  onEmptySlotNudge?: () => void;
+  onAnnounce?: (msg: string) => void;
 }
 
 const RaceColumn: React.FC<RaceColumnProps> = ({
   race,
   position,
+  maxPosition = 22,
   style,
   isNonScoring = false,
   isPointsCutoff = false,
+  isFirstEmptyInRace = false,
+  showEmptyP1Hint = false,
+  isMobile = false,
+  onEmptySlotHoverChange,
+  onEmptySlotNudge,
+  onAnnounce,
 }) => {
   const dispatch = useAppDispatch();
   const {
@@ -273,28 +287,71 @@ const RaceColumn: React.FC<RaceColumnProps> = ({
 
   const handleSlotClick = () => {
     if (selectedDriverId) {
+      const picked = driverById[selectedDriverId];
       placeDriver({
         raceId: race.id,
         position,
         driverId: selectedDriverId
       });
-
       dispatch(selectDriver(null));
+      if (picked && onAnnounce) {
+        onAnnounce(`Placed ${getDriverDisplayName(picked)} in P${position}.`);
+      }
+      return;
+    }
+    if (!driverId && !isOfficialResult) {
+      onEmptySlotNudge?.();
     }
   };
 
+  const handleQuickClear = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!driverId || isOfficialResult) return;
+    const prevName = driver ? getDriverDisplayName(driver) : driverId;
+    clearPosition({ raceId: race.id, position });
+    onAnnounce?.(`Removed ${prevName} from P${position}.`);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const nextPos = e.key === 'ArrowDown' ? position + 1 : position - 1;
+      if (nextPos >= 1 && nextPos <= maxPosition) {
+        e.preventDefault();
+        const nextEl = document.querySelector<HTMLElement>(
+          `[data-race-id="${race.id}"][data-position="${nextPos}"]`
+        );
+        nextEl?.focus();
+      }
+      return;
+    }
+    if ((e.key === 'Backspace' || e.key === 'Delete') && driverId && !isOfficialResult) {
+      e.preventDefault();
+      clearPosition({ raceId: race.id, position });
+      onAnnounce?.(`Removed driver from P${position}.`);
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleSlotClick();
+    }
+  };
+
+  const isLandingPad = !!selectedDriverId && !driver && !isOfficialResult;
+
   const slotClasses = [
-    'race-slot',
+    'group race-slot',
     race.isSprint ? 'sprint' : '',
     isNonScoring && !driver ? 'non-scoring-slot' : '',
     isPointsCutoff ? 'points-cutoff-slot' : '',
     selectedDriverId ? 'highlight-slot' : '',
+    isLandingPad ? '!border-dashed !border-interactive !bg-blue-50/90' : '',
+    isLandingPad && isFirstEmptyInRace ? 'compete-slot-pad-next' : '',
     isOfficialResult ? 'official-result-styling' : '',
     race.completed ? 'completed-race' : '',
     isHighlighted ? 'animate-slot-highlight' : '',
     isOver ? 'drag-over' : '',
     canDrop ? 'can-drop' : '',
-    selectedDriverId ? 'cursor-pointer' : '',
+    selectedDriverId || (!driver && !isOfficialResult) ? 'cursor-pointer' : '',
   ].filter(Boolean).join(' ');
 
   const hasFastestLap = gridPosition?.hasFastestLap || false;
@@ -308,6 +365,17 @@ const RaceColumn: React.FC<RaceColumnProps> = ({
         data-race-id={race.id}
         data-position={position}
         onClick={handleSlotClick}
+        onKeyDown={handleKeyDown}
+        onMouseEnter={() => {
+          if (!driverId && !isOfficialResult && !selectedDriverId) {
+            onEmptySlotHoverChange?.(true);
+          }
+        }}
+        onMouseLeave={() => {
+          if (!driverId && !isOfficialResult) {
+            onEmptySlotHoverChange?.(false);
+          }
+        }}
         onContextMenu={handleContextMenu}
         {...longPressHandlers}
         ref={drop}
@@ -321,7 +389,7 @@ const RaceColumn: React.FC<RaceColumnProps> = ({
         }}
       >
         {driver ? (
-          <div className="animate-placement grid-card-wrapper">
+          <div className="relative animate-placement grid-card-wrapper">
             <DriverCard
               driver={driver}
               isOfficialResult={isOfficialResult}
@@ -330,7 +398,26 @@ const RaceColumn: React.FC<RaceColumnProps> = ({
               hideCode={true}
               overrideTeamId={gridPosition?.teamId}
             />
+            {!isOfficialResult && (
+              <button
+                type="button"
+                onClick={handleQuickClear}
+                aria-label={`Remove ${getDriverDisplayName(driver)} from P${position}`}
+                title="Remove driver"
+                className={`absolute top-1 right-1 z-10 w-5 h-5 rounded bg-surface/90 border border-carbon-200 flex items-center justify-center text-xs leading-none text-carbon-500 hover:bg-brand-subtle hover:text-brand-strong hover:border-brand/30 transition-opacity ${
+                  isMobile
+                    ? 'opacity-85'
+                    : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+                }`}
+              >
+                ×
+              </button>
+            )}
           </div>
+        ) : isLandingPad ? (
+          <span className="w-full text-center text-[10.5px] font-semibold text-interactive px-1 truncate">
+            {isFirstEmptyInRace ? `Tap for P${position}` : `P${position}`}
+          </span>
         ) : showConsensus && topConsensus && driverById[topConsensus.driverId] ? (
           <div className="consensus-hint flex-col gap-1 w-full px-1.5">
             <span className="text-xs font-display font-bold tracking-wide">
@@ -338,6 +425,10 @@ const RaceColumn: React.FC<RaceColumnProps> = ({
             </span>
             <ConsensusSplit entries={consensusData?.positions?.[position] ?? []} />
           </div>
+        ) : showEmptyP1Hint && position === 1 ? (
+          <span className="w-full text-center text-[10px] font-semibold text-ink-muted px-1 leading-tight">
+            {isMobile ? '↑ Tap driver' : '↑ Drag or click'}
+          </span>
         ) : null}
       </div>
 

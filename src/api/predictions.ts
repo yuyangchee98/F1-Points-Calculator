@@ -162,6 +162,9 @@ export interface PositionScore {
   position: number;
   predictedDriverId: string;
   actualDriverId: string | null;
+  actualPosition?: number | null;
+  offset?: number | null;
+  points?: number;
   isExact: boolean;
 }
 
@@ -175,6 +178,8 @@ export interface LockedPrediction {
   raceId: string;
   positions: LockedPosition[];
   lockedAt: string;
+  points?: number;
+  near?: number;
   score?: PredictionScore;
   breakdown?: PositionScore[];
 }

@@ -132,6 +132,77 @@
   }
 }
 
+@keyframes competePulseDot {
+  0% { box-shadow: 0 0 0 0 rgb(var(--brand) / 0.55); }
+  70% { box-shadow: 0 0 0 6px rgb(var(--brand) / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(var(--brand) / 0); }
+}
+
+@keyframes competePadPulse {
+  0%, 100% {
+    background-color: rgb(var(--interactive) / 0.08);
+    border-color: rgb(var(--interactive) / 0.85);
+  }
+  50% {
+    background-color: rgb(var(--interactive) / 0.17);
+    border-color: rgb(var(--interactive));
+  }
+}
+
+@keyframes competeLockFlash {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgb(var(--success) / 0.45);
+  }
+  40% {
+    transform: scale(1.02);
+    box-shadow: 0 0 0 5px rgb(var(--success) / 0.18);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgb(var(--success) / 0);
+  }
+}
+
+@keyframes competeLockReady {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--brand) / 0.36); }
+  50% { box-shadow: 0 0 0 6px rgb(var(--brand) / 0); }
+}
+
+.compete-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: rgb(var(--brand));
+  display: inline-block;
+  flex-shrink: 0;
+  animation: competePulseDot 1.8s infinite;
+}
+
+.compete-slot-pad-next {
+  animation: competePadPulse 1.3s ease-in-out infinite;
+}
+
+.compete-lock-flash {
+  animation: competeLockFlash 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  border-color: rgb(var(--success)) !important;
+  background-color: #f4fbf7 !important;
+}
+
+.compete-lock-ready {
+  animation: competeLockReady 2s ease-in-out infinite;
+}
+
+.compete-future-slot {
+  background: repeating-linear-gradient(
+    -45deg,
+    #f5f6f8,
+    #f5f6f8 6px,
+    #eff1f4 6px,
+    #eff1f4 12px
+  );
+}
+
 /* Drag and Drop Styles */
 /* Drop target styles */
 .race-slot.can-drop {

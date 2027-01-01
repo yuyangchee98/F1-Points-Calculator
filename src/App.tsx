@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import LazyDndProvider from './components/common/LazyDndProvider';
-import { initializeUiState, setMobileView, syncPointsSystemForYear, toggleConsensus, toggleOfficialResults as toggleOfficialResultsUI } from './store/slices/uiSlice';
+import { initializeUiState, selectDriver, setMobileView, syncPointsSystemForYear, toggleConsensus, toggleOfficialResults as toggleOfficialResultsUI } from './store/slices/uiSlice';
+import { getDriverDisplayName, selectDriversByIdMap } from './store/selectors/dataSelectors';
 import type { RootState } from './store';
 import { hydratePredictions, resetGrid, toggleOfficialResults } from './store/slices/gridSlice';
 import { writeDraft } from './utils/predictionDraft';
@@ -49,6 +50,8 @@ const App: React.FC<{ year?: string }> = ({ year }) => {
   useRaceResults(activeSeason);
   const { save } = useAutoSave(activeSeason);
   const mobileView = useSelector((state: RootState) => state.ui.mobileView);
+  const selectedDriverId = useSelector((state: RootState) => state.ui.selectedDriver);
+  const driverById = useSelector(selectDriversByIdMap);
   const showOfficialResults = useSelector((state: RootState) => state.ui.showOfficialResults);
   const showConsensus = useSelector((state: RootState) => state.ui.showConsensus);
   const pastResults = useSelector((state: RootState) => state.seasonData.pastResults);
@@ -67,6 +70,36 @@ const App: React.FC<{ year?: string }> = ({ year }) => {
   const raceGridScrollRef = React.useRef<HTMLDivElement>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const [hoverHighlightDrivers, setHoverHighlightDrivers] = useState(false);
+  const [pulseHighlightDrivers, setPulseHighlightDrivers] = useState(false);
+  const [a11yMessage, setA11yMessage] = useState('');
+  const pulseTimerRef = useRef<number | null>(null);
+
+  const highlightDriverTray = !selectedDriverId && (hoverHighlightDrivers || pulseHighlightDrivers);
+  const selectedDriverObj = selectedDriverId ? driverById[selectedDriverId] : null;
+
+  const handleNudgeDriverTray = useCallback(() => {
+    setPulseHighlightDrivers(true);
+    if (pulseTimerRef.current) window.clearTimeout(pulseTimerRef.current);
+    pulseTimerRef.current = window.setTimeout(() => {
+      setPulseHighlightDrivers(false);
+      pulseTimerRef.current = null;
+    }, 900);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (pulseTimerRef.current) window.clearTimeout(pulseTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedDriverId) return;
+    const drv = driverById[selectedDriverId];
+    if (drv) {
+      setA11yMessage(`Selected ${getDriverDisplayName(drv)}. Choose a race position to place.`);
+    }
+  }, [selectedDriverId, driverById]);
   // Fetch locked predictions when identifier is available
   useEffect(() => {
     const identifier = getIdentifier();
@@ -140,6 +173,9 @@ const App: React.FC<{ year?: string }> = ({ year }) => {
     <LazyDndProvider>
       <div className="app">
         <ToastContainer />
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {a11yMessage}
+        </div>
 
         {/* The section bar: full width, above the sidebar/grid split. The old
             header row that sat here is gone — its navigation moved up to the
@@ -180,7 +216,27 @@ const App: React.FC<{ year?: string }> = ({ year }) => {
                 ) : (
                   <>
                 <SandboxGridProvider>
-                {!isMobile && <div className="shrink min-h-0 overflow-hidden"><DriverSelection /></div>}
+                {!isMobile && (
+                  <div className="shrink min-h-0 overflow-hidden p-0.5 -m-0.5">
+                    <DriverSelection highlighted={highlightDriverTray} />
+                  </div>
+                )}
+
+                {!isMobile && selectedDriverObj && (
+                  <div className="shrink-0 mb-1.5 px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-between gap-2 text-xs font-semibold text-interactive">
+                    <span className="truncate">
+                      Tap any highlighted slot to place{' '}
+                      <strong>{getDriverDisplayName(selectedDriverObj)}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => dispatch(selectDriver(null))}
+                      className="shrink-0 px-2 py-0.5 rounded bg-surface border border-blue-200 text-ink-secondary hover:text-ink text-[11px]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
 
                   {isMobile ? (
                     <div className="flex-1 min-h-0 overflow-hidden">
@@ -191,6 +247,7 @@ const App: React.FC<{ year?: string }> = ({ year }) => {
                         onOpenExport={() => setShowExport(true)}
                         showOfficialResults={showOfficialResults}
                         toolbar={null}
+                        onAnnounce={setA11yMessage}
                       />
                     </div>
                   ) : (
@@ -205,6 +262,9 @@ const App: React.FC<{ year?: string }> = ({ year }) => {
                           onOpenExport={() => setShowExport(true)}
                           showOfficialResults={showOfficialResults}
                           toolbar={null}
+                          onEmptySlotHoverChange={setHoverHighlightDrivers}
+                          onEmptySlotNudge={handleNudgeDriverTray}
+                          onAnnounce={setA11yMessage}
                         />
                       </div>
                     </>

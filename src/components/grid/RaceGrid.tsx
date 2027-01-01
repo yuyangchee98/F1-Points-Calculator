@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { RootState } from '../../store';
@@ -6,6 +6,7 @@ import PositionColumn from './PositionColumn';
 import RaceColumn from './RaceColumn';
 import GridToolbar from './GridToolbar';
 import useWindowSize from '../../hooks/useWindowSize';
+import { useGridContext } from '../../contexts/GridContext';
 import { togglePositionColumnMode, toggleConsensus } from '../../store/slices/uiSlice';
 import { selectDriverStandings } from '../../store/selectors/resultsSelectors';
 import { selectLockedPredictions } from '../../store/selectors/lockedPredictionsSelectors';
@@ -26,6 +27,9 @@ interface RaceGridProps {
   toolbar?: React.ReactNode;
   racesOverride?: Race[];
   gridPositionCount?: number;
+  onEmptySlotHoverChange?: (hovering: boolean) => void;
+  onEmptySlotNudge?: () => void;
+  onAnnounce?: (msg: string) => void;
 }
 
 const POSITION_COLUMN_WIDTH = 64;
@@ -44,8 +48,12 @@ const RaceGrid: React.FC<RaceGridProps> = ({
   toolbar,
   racesOverride,
   gridPositionCount,
+  onEmptySlotHoverChange,
+  onEmptySlotNudge,
+  onAnnounce,
 }) => {
   const dispatch = useAppDispatch();
+  const { positions: gridPositions } = useGridContext();
   const allRaces = useSelector((state: RootState) => state.seasonData.races);
   const races = racesOverride || allRaces;
   const positionColumnMode = useSelector((state: RootState) => state.ui.positionColumnMode);
@@ -98,6 +106,40 @@ const RaceGrid: React.FC<RaceGridProps> = ({
   const activeSeason = getActiveSeason();
   const posCount = gridPositionCount ?? getGridPositions(activeSeason);
 
+  // Track first empty slot per race and the first upcoming empty race for gentle P1 hint
+  const firstUpcomingRaceId = useMemo(
+    () => races.find(r => !r.completed)?.id ?? null,
+    [races]
+  );
+
+  const { filledCountByRace, firstEmptyByRace } = useMemo(() => {
+    const byRace = new Map<string, Set<number>>();
+    for (const p of gridPositions) {
+      if (!p.driverId) continue;
+      let set = byRace.get(p.raceId);
+      if (!set) {
+        set = new Set<number>();
+        byRace.set(p.raceId, set);
+      }
+      set.add(p.position);
+    }
+    const counts = new Map<string, number>();
+    const firstEmpty = new Map<string, number>();
+    for (const race of races) {
+      const filled = byRace.get(race.id);
+      counts.set(race.id, filled?.size ?? 0);
+      let first = -1;
+      for (let pos = 1; pos <= posCount; pos++) {
+        if (!filled?.has(pos)) {
+          first = pos;
+          break;
+        }
+      }
+      firstEmpty.set(race.id, first);
+    }
+    return { filledCountByRace: counts, firstEmptyByRace: firstEmpty };
+  }, [gridPositions, races, posCount]);
+
   // Last scoring position for GPs and Sprints under the active rules, used to
   // draw a clean cutoff line (P8 on modern sprints, P10 on modern GPs) and dim
   // empty non-scoring slots below it.
@@ -125,13 +167,13 @@ const RaceGrid: React.FC<RaceGridProps> = ({
   );
 
   return (
-    <div className="bg-surface shadow-xs rounded-lg border flex flex-col h-full overflow-hidden">
+    <div className="relative bg-surface shadow-xs rounded-lg border flex flex-col h-full overflow-hidden">
       <div className="shrink-0">{toolbarContent}</div>
 
       <div
         ref={actualScrollRef}
         id="race-grid"
-        className="flex-1 min-h-0 overflow-auto p-2"
+        className="flex-1 min-h-0 overflow-auto p-2 pr-6"
       >
         <div
           style={{
@@ -305,14 +347,25 @@ const RaceGrid: React.FC<RaceGridProps> = ({
                     const cutoffPos = race.isSprint ? maxSprintScoringPos : maxGpScoringPos;
                     const isNonScoring = cutoffPos > 0 && position > cutoffPos;
                     const isPointsCutoff = cutoffPos > 0 && cutoffPos < posCount && position === cutoffPos;
+                    const isFirstEmptyInRace = firstEmptyByRace.get(race.id) === position;
+                    const showEmptyP1Hint =
+                      race.id === firstUpcomingRaceId &&
+                      (filledCountByRace.get(race.id) ?? 0) === 0;
 
                     return (
                       <RaceColumn
                         key={`${race.id}-${position}`}
                         race={race}
                         position={position}
+                        maxPosition={posCount}
                         isNonScoring={isNonScoring}
                         isPointsCutoff={isPointsCutoff}
+                        isFirstEmptyInRace={isFirstEmptyInRace}
+                        showEmptyP1Hint={showEmptyP1Hint}
+                        isMobile={isMobile}
+                        onEmptySlotHoverChange={onEmptySlotHoverChange}
+                        onEmptySlotNudge={onEmptySlotNudge}
+                        onAnnounce={onAnnounce}
                         style={{
                           position: 'absolute',
                           left: virtualColumn.start,
@@ -329,6 +382,12 @@ const RaceGrid: React.FC<RaceGridProps> = ({
           })}
         </div>
       </div>
+
+      {/* Subtle right-edge scroll fade hinting more races continue horizontally */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 right-0 bottom-0 w-7 bg-gradient-to-l from-white/90 to-transparent"
+      />
     </div>
   );
 };
