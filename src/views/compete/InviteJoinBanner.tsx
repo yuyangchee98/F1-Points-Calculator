@@ -48,7 +48,7 @@ const InviteJoinBanner: React.FC<InviteJoinBannerProps> = ({
           </p>
         </div>
         <p className="text-xs text-ink-muted">
-          One prediction enters all your leagues. Picks stay hidden until the race locks.
+          One prediction enters all your leagues. Lock or update your picks anytime before the race closes.
         </p>
         <Button
           type="button"

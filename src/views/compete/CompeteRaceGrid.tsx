@@ -419,22 +419,63 @@ const CompeteRaceGrid: React.FC<CompeteRaceGridProps> = ({
                     </div>
                   </div>
 
-                  {/* Friend viewing an open race: unified anti-copy lock panel */}
+                  {/* Friend viewing an open race: show their locked picks read-only right away */}
                   {!isViewingSelf ? (
-                    <div
-                      className="rounded-md border border-dashed border-carbon-300 bg-surface/80 flex flex-col items-center justify-center text-center px-3 gap-1.5"
-                      style={{ height: `${10 * 48 + 9 * 6}px` }}
-                    >
-                      <LockIcon className="w-5 h-5 text-carbon-500" />
-                      <div className="text-xs font-display font-bold text-ink">
-                        {friendEntry?.locked ? 'Reveals at lock' : 'No pick locked yet'}
+                    friendEntry?.positions && friendEntry.positions.length > 0 ? (
+                      (() => {
+                        const friendPosMap = new Map(
+                          friendEntry.positions.map(p => [p.position, p.driverId])
+                        );
+                        return GRID_POSITIONS.map(pos => {
+                          const isCutoffRow = pos === scoringCutoff;
+                          const fDriverId = friendPosMap.get(pos);
+                          const fDriver = fDriverId ? driverById[fDriverId] : null;
+                          const fTeam = fDriver ? teamById[fDriver.team] : undefined;
+                          if (!fDriver) {
+                            return (
+                              <div
+                                key={pos}
+                                className={`h-12 rounded-md border border-dashed border-carbon-200 bg-surface-sunken/60 flex items-center justify-center text-[11px] text-carbon-400 ${
+                                  pos > scoringCutoff ? 'opacity-50' : ''
+                                } ${isCutoffRow ? 'border-b-2 border-b-carbon-400' : ''}`}
+                              >
+                                —
+                              </div>
+                            );
+                          }
+                          return (
+                            <div
+                              key={pos}
+                              className={`relative h-12 rounded-md border bg-surface flex items-center gap-1 px-2 pl-2.5 overflow-hidden select-none ${
+                                isCutoffRow ? 'border-b-2 border-b-carbon-400' : ''
+                              }`}
+                            >
+                              <TeamColorStripe team={fTeam} widthPx={4} />
+                              <div className="min-w-0 flex-1">
+                                <div className="text-xs font-bold text-ink truncate leading-tight">
+                                  {getDriverDisplayName(fDriver)}
+                                </div>
+                                <div className="text-[10.5px] text-ink-muted truncate leading-tight">
+                                  {fTeam?.name || fDriver.team}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        });
+                      })()
+                    ) : (
+                      <div
+                        className="rounded-md border border-dashed border-carbon-300 bg-surface/80 flex flex-col items-center justify-center text-center px-3 gap-1.5"
+                        style={{ height: `${10 * 48 + 9 * 6}px` }}
+                      >
+                        <div className="text-xs font-display font-bold text-ink">
+                          No pick locked yet
+                        </div>
+                        <div className="text-[11px] text-ink-muted leading-snug">
+                          Open until {shortRaceDate(race.date)}
+                        </div>
                       </div>
-                      <div className="text-[11px] text-ink-muted leading-snug">
-                        {friendEntry?.locked
-                          ? 'Hidden until qualifying so nobody copies picks'
-                          : `Opens until ${shortRaceDate(race.date)}`}
-                      </div>
-                    </div>
+                    )
                   ) : (
                     GRID_POSITIONS.map(pos => {
                       const driverId = draftByCell.get(`${race.id}::${pos}`) ?? null;
